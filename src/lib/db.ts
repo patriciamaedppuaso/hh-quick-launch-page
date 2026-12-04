@@ -68,31 +68,31 @@ export async function fetchAllApps(): Promise<AppTile[]> {
     checklistItems,
     receipts,
   ] = await Promise.all([
-    supabase.from("apps").select("*").order("sort_order"),
-    supabase.from("list_items").select("*").order("sort_order"),
-    supabase.from("contacts").select("*"),
-    supabase.from("leads").select("*"),
+    supabase.from("apps").select("*").is("row_deleted_at", null).order("sort_order"),
+    supabase.from("list_items").select("*").is("row_deleted_at", null).order("sort_order"),
+    supabase.from("contacts").select("*").is("row_deleted_at", null),
+    supabase.from("leads").select("*").is("row_deleted_at", null),
     supabase.from("lead_reps").select("*"),
-    supabase.from("announcements").select("*").order("date", { ascending: false }),
-    supabase.from("announcement_attachments").select("*"),
-    supabase.from("tasks").select("*"),
+    supabase.from("announcements").select("*").is("row_deleted_at", null).order("date", { ascending: false }),
+    supabase.from("announcement_attachments").select("*").is("row_deleted_at", null),
+    supabase.from("tasks").select("*").is("row_deleted_at", null),
     supabase.from("task_assignees").select("*"),
-    supabase.from("clock_records").select("*"),
-    supabase.from("time_punches").select("*"),
-    supabase.from("time_off_requests").select("*").order("requested_at", { ascending: false }),
-    supabase.from("receivables_payables").select("*"),
-    supabase.from("hh_blog_posts").select("*").order("published_at", { ascending: false }),
-    supabase.from("account_credentials").select("*"),
-    supabase.from("route_stops").select("*").order("sort_order"),
-    supabase.from("respiratory_patients").select("*"),
-    supabase.from("respiratory_equipment").select("*"),
-    supabase.from("printed_invoices").select("*"),
-    supabase.from("purchase_order_invoices").select("*"),
-    supabase.from("vehicle_inspections").select("*").order("date", { ascending: false }),
+    supabase.from("clock_records").select("*").is("row_deleted_at", null),
+    supabase.from("time_punches").select("*").is("row_deleted_at", null),
+    supabase.from("time_off_requests").select("*").is("row_deleted_at", null).order("requested_at", { ascending: false }),
+    supabase.from("receivables_payables").select("*").is("row_deleted_at", null),
+    supabase.from("hh_blog_posts").select("*").is("row_deleted_at", null).order("published_at", { ascending: false }),
+    supabase.from("account_credentials").select("*").is("row_deleted_at", null),
+    supabase.from("route_stops").select("*").is("row_deleted_at", null).order("sort_order"),
+    supabase.from("respiratory_patients").select("*").is("row_deleted_at", null),
+    supabase.from("respiratory_equipment").select("*").is("row_deleted_at", null),
+    supabase.from("printed_invoices").select("*").is("row_deleted_at", null),
+    supabase.from("purchase_order_invoices").select("*").is("row_deleted_at", null),
+    supabase.from("vehicle_inspections").select("*").is("row_deleted_at", null).order("date", { ascending: false }),
     supabase.from("vehicle_inspection_defects").select("*"),
-    supabase.from("equipment_checklists").select("*").order("date", { ascending: false }),
+    supabase.from("equipment_checklists").select("*").is("row_deleted_at", null).order("date", { ascending: false }),
     supabase.from("equipment_checklist_items").select("*"),
-    supabase.from("receipts").select("*"),
+    supabase.from("receipts").select("*").is("row_deleted_at", null),
   ]);
 
   for (const res of [
@@ -530,6 +530,30 @@ async function upsertRows(table: string, rows: Record<string, unknown>[]) {
   if (error) throw error;
 }
 
+/** Flags rows as deleted (row_deleted_at/row_deleted_by, stamped by the
+ * trg_stamp_audit trigger -- see migration 0057) instead of removing them,
+ * so a removal is always recoverable with one UPDATE instead of a full
+ * project restore. Used for every collection with its own `id`/row-level
+ * identity; the handful of composite-key membership tables (lead_reps,
+ * task_assignees, vehicle_inspection_defects, equipment_checklist_items)
+ * have no row to individually flag and keep using a real delete. */
+async function softDeleteRows(
+  table: string,
+  parentColumn: string,
+  parentId: string,
+  keyColumn: string,
+  keys: string[],
+) {
+  if (keys.length === 0) return;
+  const { error } = await supabase
+    .from(table)
+    .update({ row_deleted_at: new Date().toISOString() })
+    .eq(parentColumn, parentId)
+    .in(keyColumn, keys)
+    .is("row_deleted_at", null);
+  if (error) throw error;
+}
+
 /** Diffs against the collection's own previous state and only deletes what's
  * actually been removed, then upserts the rest -- never a blanket
  * delete-everything-then-reinsert of a whole parent's collection the way
@@ -552,14 +576,18 @@ async function syncScoped<T>(
   nextRows: T[],
   getKey: (item: T) => string,
   toRow: (item: T) => Record<string, unknown>,
-  options?: { onlyChanged?: boolean },
+  options?: { onlyChanged?: boolean; hardDelete?: boolean },
 ): Promise<void> {
   const nextKeys = new Set(nextRows.map(getKey));
   const removedKeys = (prevRows ?? []).map(getKey).filter((k) => !nextKeys.has(k));
 
   if (removedKeys.length > 0) {
-    const { error } = await supabase.from(table).delete().eq(parentColumn, parentId).in(keyColumn, removedKeys);
-    if (error) throw error;
+    if (options?.hardDelete) {
+      const { error } = await supabase.from(table).delete().eq(parentColumn, parentId).in(keyColumn, removedKeys);
+      if (error) throw error;
+    } else {
+      await softDeleteRows(table, parentColumn, parentId, keyColumn, removedKeys);
+    }
   }
   const rowsToWrite = options?.onlyChanged ? changedItems(prevRows, nextRows, getKey) : nextRows;
   if (rowsToWrite.length === 0) return;
@@ -976,6 +1004,7 @@ async function syncLeads(appId: string, prevLeads: LeadRecord[] | undefined, lea
         l.reps ?? [],
         (name) => name,
         (name) => ({ lead_id: l.id, rep_name: name }),
+        { hardDelete: true },
       ),
     ),
   );
@@ -1013,6 +1042,7 @@ async function syncTasks(appId: string, prevTasks: TaskRecord[] | undefined, tas
         t.assignees ?? [],
         (name) => name,
         (name) => ({ task_id: t.id, assignee_name: name }),
+        { hardDelete: true },
       ),
     ),
   );
@@ -1058,6 +1088,7 @@ async function syncVehicleInspections(
         v.defectiveItems,
         (item) => item,
         (item) => ({ inspection_id: v.id, item_name: item }),
+        { hardDelete: true },
       ),
     ),
   );
@@ -1100,6 +1131,7 @@ async function syncEquipmentChecklists(
           item_name: item.name,
           quantity: item.quantity,
         }),
+        { hardDelete: true },
       ),
     ),
   );
@@ -1123,7 +1155,11 @@ async function syncRouteStops(
   const removedIds = (prevStops ?? []).map((s) => s.id).filter((id) => !nextIds.has(id));
 
   if (removedIds.length > 0) {
-    const { error } = await supabase.from("route_stops").delete().in("id", removedIds);
+    const { error } = await supabase
+      .from("route_stops")
+      .update({ row_deleted_at: new Date().toISOString() })
+      .in("id", removedIds)
+      .is("row_deleted_at", null);
     if (error) throw error;
   }
 
@@ -1264,7 +1300,11 @@ export async function syncApps(prevApps: AppTile[], nextApps: AppTile[]): Promis
   }
 
   if (removedIds.length > 0) {
-    const { error } = await supabase.from("apps").delete().in("id", removedIds);
+    const { error } = await supabase
+      .from("apps")
+      .update({ row_deleted_at: new Date().toISOString() })
+      .in("id", removedIds)
+      .is("row_deleted_at", null);
     if (error) throw error;
   }
 

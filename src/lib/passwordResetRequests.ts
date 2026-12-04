@@ -13,6 +13,7 @@ export async function fetchPasswordResetRequests(): Promise<PasswordResetRequest
   const { data, error } = await supabase
     .from("password_reset_requests")
     .select("*")
+    .is("row_deleted_at", null)
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data ?? []).map((row) => ({

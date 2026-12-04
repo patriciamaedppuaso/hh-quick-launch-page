@@ -99,7 +99,7 @@ export function splitRichText(text: string): RichSegment[] {
 // ===== Staff-side (authenticated) =====
 
 export async function fetchTemplates(): Promise<ContractTemplate[]> {
-  const { data, error } = await supabase.from("contract_templates").select("*").order("title");
+  const { data, error } = await supabase.from("contract_templates").select("*").is("row_deleted_at", null).order("title");
   if (error) throw error;
   return (data ?? []).map(rowToTemplate);
 }
@@ -116,6 +116,7 @@ export async function fetchContracts(): Promise<ServiceContractRecord[]> {
   const { data, error } = await supabase
     .from("service_contracts")
     .select("*")
+    .is("row_deleted_at", null)
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data ?? []).map(rowToContract);
@@ -140,7 +141,10 @@ export async function createContract(
 }
 
 export async function deleteContract(id: string): Promise<void> {
-  const { error } = await supabase.from("service_contracts").delete().eq("id", id);
+  const { error } = await supabase
+    .from("service_contracts")
+    .update({ row_deleted_at: new Date().toISOString() })
+    .eq("id", id);
   if (error) throw error;
 }
 
@@ -158,6 +162,7 @@ export async function fetchContractorSignature(): Promise<string | null> {
     .from("company_signatures")
     .select("data_url")
     .eq("id", CONTRACTOR_SIGNATURE_ID)
+    .is("row_deleted_at", null)
     .maybeSingle();
   if (error) throw error;
   return (data?.data_url as string | undefined) ?? null;
@@ -180,7 +185,12 @@ export async function fetchContractByToken(token: string): Promise<ServiceContra
 }
 
 export async function fetchTemplateById(id: string): Promise<ContractTemplate> {
-  const { data, error } = await supabase.from("contract_templates").select("*").eq("id", id).single();
+  const { data, error } = await supabase
+    .from("contract_templates")
+    .select("*")
+    .eq("id", id)
+    .is("row_deleted_at", null)
+    .single();
   if (error) throw error;
   return rowToTemplate(data);
 }
