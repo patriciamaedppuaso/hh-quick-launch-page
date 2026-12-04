@@ -91,6 +91,7 @@ const SYNCED_TABLES = [
   "list_items",
   "contacts",
   "leads",
+  "lead_reps",
   "announcements",
   "announcement_attachments",
   "read_announcements",
@@ -99,6 +100,19 @@ const SYNCED_TABLES = [
   "clock_records",
   "time_punches",
   "time_off_requests",
+  "receivables_payables",
+  "hh_blog_posts",
+  "account_credentials",
+  "route_stops",
+  "respiratory_patients",
+  "respiratory_equipment",
+  "printed_invoices",
+  "purchase_order_invoices",
+  "vehicle_inspections",
+  "vehicle_inspection_defects",
+  "equipment_checklists",
+  "equipment_checklist_items",
+  "receipts",
 ];
 
 export default function App() {
