@@ -1060,6 +1060,16 @@ body {
   width: 170px;
   left: auto;
 }
+/* The toolbar wraps on narrow screens (.items-toolbar's flex-wrap), landing
+ * the button flush against the left edge -- a dropdown still anchored to
+ * its right edge then opens mostly off-screen to the left (its items
+ * clipped), so flip the anchor here instead. */
+@media (max-width: 640px) {
+  .add-menu-dropdown {
+    left: 0;
+    right: auto;
+  }
+}
 
 .dropdown-header {
   padding: 8px 10px 10px;
