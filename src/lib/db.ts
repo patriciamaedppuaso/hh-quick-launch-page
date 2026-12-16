@@ -161,6 +161,7 @@ export async function fetchAllApps(): Promise<AppTile[]> {
       tint: row.tint_bg && row.tint_fg ? { bg: row.tint_bg, fg: row.tint_fg } : undefined,
       builtin: row.builtin ?? undefined,
       statusOptions: (row.status_options as string[] | null) ?? undefined,
+      folderOptions: (row.folder_options as string[] | null) ?? undefined,
       visibleRoles: (row.visible_roles as Role[] | null) ?? undefined,
       showInNav: (row.show_in_nav as boolean | null) ?? undefined,
       staffCanManage: (row.staff_can_manage as boolean | null) ?? false,
@@ -286,6 +287,7 @@ function rowToReceivablePayable(row: Record<string, unknown>): ReceivablePayable
     dueDate: (row.due_date as string) ?? undefined,
     notes: (row.notes as string) ?? undefined,
     createdAt: (row.created_at as string) ?? undefined,
+    folder: (row.folder as string) ?? undefined,
   };
 }
 
@@ -620,6 +622,7 @@ function appToRow(app: AppTile, sortOrder: number) {
     tint_fg: app.tint?.fg ?? null,
     builtin: app.builtin ?? null,
     status_options: app.statusOptions ?? null,
+    folder_options: app.folderOptions ?? null,
     visible_roles: app.visibleRoles ?? null,
     show_in_nav: app.showInNav ?? null,
     staff_can_manage: app.staffCanManage ?? false,
@@ -773,6 +776,7 @@ async function syncAppCollections(app: AppTile, prevApp?: AppTile): Promise<void
           due_date: r.dueDate ?? null,
           notes: r.notes ?? null,
           created_at: r.createdAt ?? null,
+          folder: r.folder ?? null,
         }),
       ),
     );

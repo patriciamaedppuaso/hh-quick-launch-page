@@ -152,6 +152,8 @@ export interface ReceivablePayableRecord {
   dueDate?: string;
   notes?: string;
   createdAt?: string;
+  /** Which folder this entry sits in, when the app has folders enabled. Undefined = no folder. */
+  folder?: string;
 }
 
 export interface AccountRecord {
@@ -398,6 +400,10 @@ interface AppBase {
   builtin?: BuiltinKind;
   /** Admin-editable status tabs for builtin apps that filter by status (leads, tasks). */
   statusOptions?: string[];
+  /** Admin-editable folder names, for builtin apps that have folders alongside their own
+   * statusOptions-driven status (receivables/payables -- every other folder-enabled builtin
+   * app instead reuses statusOptions itself, since it has no separate status concept). */
+  folderOptions?: string[];
   /** Non-admin roles that can see this app. Admins always see every app regardless. Undefined = every role. */
   visibleRoles?: Role[];
   /** Whether this app shows in the sidebar nav list. Undefined = default (list apps yes, link apps no). */

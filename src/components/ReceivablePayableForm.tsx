@@ -5,17 +5,20 @@ import { newId, todayIso } from "../utils";
 interface Props {
   initial?: ReceivablePayableRecord;
   statusOptions: string[];
+  folderOptions?: string[];
+  defaultFolder?: string;
   onSave: (record: ReceivablePayableRecord) => void;
   onCancel: () => void;
 }
 
-export function ReceivablePayableForm({ initial, statusOptions, onSave, onCancel }: Props) {
+export function ReceivablePayableForm({ initial, statusOptions, folderOptions, defaultFolder, onSave, onCancel }: Props) {
   const [kind, setKind] = useState<RpKind>(initial?.kind ?? "receivable");
   const [party, setParty] = useState(initial?.party ?? "");
   const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount) : "");
   const [status, setStatus] = useState(initial?.status ?? statusOptions[0]);
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [folder, setFolder] = useState(initial?.folder ?? defaultFolder ?? "");
   const [error, setError] = useState("");
 
   function handleSave() {
@@ -39,11 +42,25 @@ export function ReceivablePayableForm({ initial, statusOptions, onSave, onCancel
       dueDate: dueDate || undefined,
       notes: notes.trim() || undefined,
       createdAt: initial?.createdAt ?? todayIso(),
+      folder: folder || undefined,
     });
   }
 
   return (
     <div className="form-card">
+      {folderOptions && folderOptions.length > 0 && (
+        <div className="form-row">
+          <label htmlFor="rpFolder">Folder</label>
+          <select id="rpFolder" value={folder} onChange={(e) => setFolder(e.target.value)}>
+            <option value="">No folder</option>
+            {folderOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="form-row">
         <label>Type</label>
         <div className="type-toggle" role="group" aria-label="Type">

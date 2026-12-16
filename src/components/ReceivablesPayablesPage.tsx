@@ -9,11 +9,13 @@ import {
   formatDate,
   initialOf,
   isOverdue,
+  withUsedFolders,
 } from "../utils";
 import { Modal } from "./Modal";
 import { ReceivablePayableForm } from "./ReceivablePayableForm";
 import { ManageStatusesForm } from "./ManageStatusesForm";
 import { DetailModal } from "./DetailModal";
+import { AddMenuButton } from "./AddMenuButton";
 
 interface Props {
   app: AppTile;
@@ -21,6 +23,7 @@ interface Props {
   onBack: () => void;
   onUpdate: (records: ReceivablePayableRecord[]) => void;
   onUpdateStatusOptions: (options: string[]) => void;
+  onUpdateFolderOptions: (options: string[]) => void;
 }
 
 const FALLBACK_TINT = { bg: "#FBEAEA", fg: "#B94A4A" };
@@ -33,26 +36,45 @@ const KIND_FILTERS: { value: KindFilter; label: string }[] = [
   { value: "payable", label: "Payable" },
 ];
 
-export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateStatusOptions }: Props) {
+export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateStatusOptions, onUpdateFolderOptions }: Props) {
   const records = app.receivablesPayables ?? [];
   const statusOptions = app.statusOptions ?? DEFAULT_RP_STATUSES;
+  const folderOptions = useMemo(() => withUsedFolders(app.folderOptions ?? [], records), [app.folderOptions, records]);
+  const hasFolders = folderOptions.length > 0;
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [editing, setEditing] = useState<ReceivablePayableRecord | null>(null);
   const [viewing, setViewing] = useState<ReceivablePayableRecord | null>(null);
   const [adding, setAdding] = useState(false);
+  const [addKind, setAddKind] = useState<"entry" | "folder">("entry");
   const [managingStatuses, setManagingStatuses] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const canManage = canManageApp(app, role);
   const tint = app.tint ?? FALLBACK_TINT;
+  const showFolders = openFolder === null && hasFolders;
 
   const statusUsageCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const r of records) counts[r.status] = (counts[r.status] ?? 0) + 1;
     return counts;
   }, [records]);
+
+  const folderUsageCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of records) {
+      if (r.folder) counts[r.folder] = (counts[r.folder] ?? 0) + 1;
+    }
+    return counts;
+  }, [records]);
+
+  const visibleRecords = useMemo(() => {
+    if (openFolder !== null) return records.filter((r) => r.folder === openFolder);
+    if (hasFolders) return records.filter((r) => !r.folder);
+    return records;
+  }, [records, openFolder, hasFolders]);
 
   const totals = useMemo(() => {
     let receivable = 0;
@@ -66,13 +88,13 @@ export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateS
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return records.filter((r) => {
+    return visibleRecords.filter((r) => {
       if (kindFilter !== "all" && r.kind !== kindFilter) return false;
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (!q) return true;
       return [r.party, r.notes].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [records, query, kindFilter, statusFilter]);
+  }, [visibleRecords, query, kindFilter, statusFilter]);
 
   function handleAddSave(record: ReceivablePayableRecord) {
     onUpdate([...records, record]);
@@ -91,18 +113,24 @@ export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateS
 
   return (
     <div className="items-page">
-      <button type="button" className="back-link" onClick={onBack}>
+      <button type="button" className="back-link" onClick={() => (openFolder !== null ? setOpenFolder(null) : onBack())}>
         <Icon name="arrow-left" />
-        Back to dashboard
+        {openFolder !== null ? `Back to ${app.name}` : "Back to dashboard"}
       </button>
 
       <div className="items-page-head">
         <div className="badge items-page-badge" style={{ background: tint.bg, color: tint.fg }}>
-          {app.icon ? <Icon name={app.icon} /> : <span className="badge-letter">{app.initial || initialOf(app.name)}</span>}
+          {openFolder !== null ? (
+            <Icon name="folder" />
+          ) : app.icon ? (
+            <Icon name={app.icon} />
+          ) : (
+            <span className="badge-letter">{app.initial || initialOf(app.name)}</span>
+          )}
         </div>
         <div>
-          <h1 className="items-page-title">{app.name}</h1>
-          {app.description && <p className="items-page-desc">{app.description}</p>}
+          <h1 className="items-page-title">{openFolder !== null ? openFolder : app.name}</h1>
+          {openFolder === null && app.description && <p className="items-page-desc">{app.description}</p>}
         </div>
       </div>
 
@@ -164,18 +192,50 @@ export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateS
           </button>
         )}
         {canManage && (
-          <button type="button" className="btn-primary items-add-btn" onClick={() => setAdding(true)}>
-            + Add entry
-          </button>
+          <AddMenuButton
+            itemLabel="entry"
+            onSelectItem={() => {
+              setAddKind("entry");
+              setAdding(true);
+            }}
+            onSelectFolder={() => {
+              setAddKind("folder");
+              setAdding(true);
+            }}
+          />
         )}
       </div>
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && !(showFolders && folderOptions.length > 0) ? (
         <p className="items-empty">
-          {records.length === 0 ? "No entries yet." : "No entries match your filters."}
+          {query || statusFilter !== "all" || kindFilter !== "all"
+            ? "No entries match your filters."
+            : openFolder !== null
+              ? "No entries in this folder yet."
+              : "No entries yet."}
         </p>
       ) : (
         <div className="items-list">
+          {showFolders &&
+            folderOptions.map((folder) => {
+              const count = folderUsageCounts[folder] ?? 0;
+              return (
+                <button type="button" className="items-row folder-row" key={folder} onClick={() => setOpenFolder(folder)}>
+                  <span className="items-row-icon items-row-icon--folder">
+                    <Icon name="folder" />
+                  </span>
+                  <div className="items-row-text">
+                    <span className="items-row-name">{folder}</span>
+                  </div>
+                  <span className="items-row-kind">
+                    {count} {count === 1 ? "entry" : "entries"}
+                  </span>
+                  <span className="folder-row-chevron" aria-hidden="true">
+                    <Icon name="chevron-right" />
+                  </span>
+                </button>
+              );
+            })}
           {filtered.map((r) => {
             const overdue = isOverdue(r.dueDate);
             return (
@@ -239,8 +299,29 @@ export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateS
         </div>
       )}
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="Add entry">
-        <ReceivablePayableForm statusOptions={statusOptions} onSave={handleAddSave} onCancel={() => setAdding(false)} />
+      <Modal open={adding} onClose={() => setAdding(false)} title={addKind === "entry" ? "Add entry" : "Manage folders"}>
+        {addKind === "entry" ? (
+          <ReceivablePayableForm
+            statusOptions={statusOptions}
+            folderOptions={hasFolders ? folderOptions : undefined}
+            defaultFolder={openFolder ?? undefined}
+            onSave={handleAddSave}
+            onCancel={() => setAdding(false)}
+          />
+        ) : (
+          <ManageStatusesForm
+            statuses={folderOptions}
+            usageCounts={folderUsageCounts}
+            minCount={0}
+            itemLabel="folder"
+            placeholder="e.g. Vendor Name"
+            onSave={(next) => {
+              onUpdateFolderOptions(next);
+              setAdding(false);
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        )}
       </Modal>
 
       <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit entry">
@@ -248,6 +329,7 @@ export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateS
           <ReceivablePayableForm
             initial={editing}
             statusOptions={statusOptions}
+            folderOptions={hasFolders ? folderOptions : undefined}
             onSave={handleEditSave}
             onCancel={() => setEditing(null)}
           />
@@ -259,6 +341,7 @@ export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateS
         onClose={() => setViewing(null)}
         title={viewing?.party ?? "Entry"}
         fields={[
+          { label: "Folder", value: viewing?.folder },
           { label: "Type", value: viewing?.kind === "receivable" ? "Receivable" : "Payable" },
           { label: "Amount", value: viewing?.amount != null ? formatCurrency(viewing.amount) : undefined },
           { label: "Status", value: viewing?.status },

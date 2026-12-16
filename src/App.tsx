@@ -521,6 +521,7 @@ export default function App() {
             onBack={closeItems}
             onUpdate={(receivablesPayables) => updateApp(app.id, { receivablesPayables })}
             onUpdateStatusOptions={(statusOptions) => updateApp(app.id, { statusOptions })}
+            onUpdateFolderOptions={(folderOptions) => updateApp(app.id, { folderOptions })}
           />
         );
       case "blog":
