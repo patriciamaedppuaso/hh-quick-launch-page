@@ -3284,6 +3284,12 @@ body {
   gap: 4px;
 }
 
+.file-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .file-picker-btn {
   position: relative;
   display: inline-flex;

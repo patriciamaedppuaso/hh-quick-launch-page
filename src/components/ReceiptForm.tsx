@@ -159,6 +159,7 @@ export function ReceiptForm({ initial, folderOptions, defaultFolder, onSave, onC
             fileSize={fileSize}
             error={fileError}
             uploading={uploading}
+            allowCamera
             onChange={handleFileChange}
             onClear={() => {
               setFileName("");
