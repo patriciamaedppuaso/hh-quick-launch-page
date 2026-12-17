@@ -246,19 +246,23 @@ export function ReceivablesPayablesPage({ app, role, onBack, onUpdate, onUpdateS
                     {[r.dueDate && `Due ${formatDate(r.dueDate)}`, r.notes].filter(Boolean).join(" · ")}
                   </span>
                 </div>
-                <span className={`rp-kind-pill rp-kind-pill--${r.kind}`}>
-                  {r.kind === "receivable" ? "Receivable" : "Payable"}
-                </span>
-                <span className={`items-row-kind${overdue ? " task-overdue" : ""}`}>{formatCurrency(r.amount)}</span>
-                <span
-                  className="status-pill"
-                  style={{
-                    background: colorForStatus(statusOptions, r.status).bg,
-                    color: colorForStatus(statusOptions, r.status).fg,
-                  }}
-                >
-                  {r.status}
-                </span>
+                <div className="items-row-meta">
+                  <span className={`items-row-kind${overdue ? " task-overdue" : ""}`}>{formatCurrency(r.amount)}</span>
+                  <div className="items-row-meta-badges">
+                    <span className={`rp-kind-pill rp-kind-pill--${r.kind}`}>
+                      {r.kind === "receivable" ? "Receivable" : "Payable"}
+                    </span>
+                    <span
+                      className="status-pill"
+                      style={{
+                        background: colorForStatus(statusOptions, r.status).bg,
+                        color: colorForStatus(statusOptions, r.status).fg,
+                      }}
+                    >
+                      {r.status}
+                    </span>
+                  </div>
+                </div>
                 {canManage && (
                   <div
                     className={`items-row-manage${confirmDeleteId === r.id ? " items-row-manage--active" : ""}`}
