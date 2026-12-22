@@ -4479,6 +4479,39 @@ body {
   background: var(--success);
 }
 
+.history-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.history-controls input[type="search"] { grid-column: 1 / -1; }
+.history-controls label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+}
+.history-controls input, .history-controls select {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.history-controls :focus-visible { outline: 2px solid var(--teal); }
+.history-bar {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.history-bar button:disabled { opacity: 0.45; cursor: default; }
+
 .request-list {
   margin-top: 12px;
 }

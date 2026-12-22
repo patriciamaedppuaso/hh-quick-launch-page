@@ -55,6 +55,87 @@ function describeRequest(r: TimeOffRequest): string {
   return [formatDate(r.date), time].filter(Boolean).join(" · ");
 }
 
+const HISTORY_PAGE_SIZE = 6;
+
+function RequestHistory<T extends TimeOffRequest>({ entries, renderList }: {
+  entries: T[];
+  renderList: (rows: T[]) => React.ReactNode;
+}) {
+  const [query, setQuery] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [type, setType] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const matches = entries.filter((r) => {
+    if (from && (r.endDate || r.date) < from) return false;
+    if (to && r.date > to) return false;
+    if (type && r.type !== type) return false;
+    if (status && r.status !== status) return false;
+    const text = [
+      REQUEST_TYPE_LABEL[r.type], "punchId" in r ? "edit request" : "request",
+      r.startTime, r.endTime, r.note, r.status, r.reviewedBy,
+    ].join(" ").toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
+  const pages = Math.ceil(matches.length / HISTORY_PAGE_SIZE);
+  const current = Math.min(page, Math.max(1, pages));
+  const start = (current - 1) * HISTORY_PAGE_SIZE;
+
+  function reset() {
+    setFrom("");
+    setTo("");
+    setQuery("");
+    setType("");
+    setStatus("");
+    setPage(1);
+  }
+
+  return (
+    <>
+      <div className="history-controls">
+        <input type="search" aria-label="Search request history" placeholder="Search notes, reviewers…"
+          value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
+        <label>From
+          <input type="date" value={from} max={to || undefined}
+            onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+        </label>
+        <label>To
+          <input type="date" value={to} min={from || undefined}
+            onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+        </label>
+        <select aria-label="Request type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
+          <option value="">All types</option>
+          {Object.entries(REQUEST_TYPE_LABEL).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+        <select aria-label="Request status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value="">All statuses</option>
+          <option value="approved">Approved</option>
+          <option value="denied">Denied</option>
+        </select>
+      </div>
+      <div className="history-bar">
+        <span role="status" className="items-row-desc">
+          {matches.length ? `${start + 1}–${Math.min(start + HISTORY_PAGE_SIZE, matches.length)} of ${matches.length}` : "No matching requests."}
+        </span>
+        {(query || from || to || type || status) && <button type="button" className="btn-secondary-sm" onClick={reset}>Clear filters</button>}
+      </div>
+      {matches.length > 0 && renderList(matches.slice(start, start + HISTORY_PAGE_SIZE))}
+      {pages > 1 && (
+        <nav className="history-bar" aria-label="Request history pages">
+          <button type="button" className="btn-secondary-sm" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button>
+          <span className="items-row-desc">Page {current} of {pages}</span>
+          <button type="button" className="btn-secondary-sm" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button>
+        </nav>
+      )}
+    </>
+  );
+}
+
 const FALLBACK_TINT = { bg: "#EDF7F6", fg: "#479CA4" };
 
 export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: Props) {
@@ -480,7 +561,7 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
 
           {myPendingRequests.length > 0 && renderRequestList(myPendingRequests)}
           <Modal open={showHistory} onClose={() => setShowHistory(false)} title="Request history">
-            {historyRequests.length ? renderRequestList(historyRequests) : (
+            {historyRequests.length ? <RequestHistory entries={historyRequests} renderList={renderRequestList} /> : (
               <p className="items-row-desc">No approved or denied requests yet.</p>
             )}
           </Modal>
