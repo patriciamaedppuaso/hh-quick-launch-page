@@ -66,6 +66,10 @@ if ('serviceWorker' in navigator) {
 // shell.
 const contractMatch = window.location.pathname.match(/^\/contract\/([^/]+)\/?$/);
 
+if (import.meta.env.DEV && window.location.pathname === '/payments-preview') {
+  window.history.replaceState(null, '', '/#items/payments-preview')
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ToastProvider>

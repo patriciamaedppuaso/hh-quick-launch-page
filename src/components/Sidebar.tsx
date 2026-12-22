@@ -70,6 +70,8 @@ export function Sidebar({
   // drawer always shows full labels regardless of the saved preference
   const isMobile = useIsMobile(999);
   const isCollapsed = collapsed && !isMobile;
+  const showPaymentsPreview = import.meta.env.DEV && !navEditMode &&
+    "square payments preview".includes(query.trim().toLowerCase());
 
   const pages = useMemo(() => {
     const navApps = apps.filter((a) => isAppVisible(a, role) && isInNav(a));
@@ -246,7 +248,14 @@ export function Sidebar({
             );
           })}
 
-          {!isCollapsed && pages.length === 0 && (
+          {showPaymentsPreview && (
+            <button type="button" className={`sidebar-item${activeAppId === "payments-preview" ? " active" : ""}`}
+              title="Payments preview" onClick={() => navigate("payments-preview")}>
+              <span className="sidebar-item-icon" style={{ background: "#daf4e9", color: "#126143" }}><Icon name="dollar" /></span>
+              {!isCollapsed && <span className="sidebar-item-label">Payments (preview)</span>}
+            </button>
+          )}
+          {!isCollapsed && pages.length === 0 && !showPaymentsPreview && (
             <p className="sidebar-empty">No apps match &quot;{query}&quot;</p>
           )}
 

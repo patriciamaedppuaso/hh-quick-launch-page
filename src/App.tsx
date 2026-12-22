@@ -35,6 +35,7 @@ import { RespiratoryLogPage } from "./components/RespiratoryLogPage";
 import { InvoicesPage } from "./components/InvoicesPage";
 import { PurchaseOrdersPage } from "./components/PurchaseOrdersPage";
 import { ReceiptsPage } from "./components/ReceiptsPage";
+import { PaymentsPreview } from "./components/PaymentsPreview";
 import { VehicleInspectionsPage } from "./components/VehicleInspectionsPage";
 import { EquipmentChecklistsPage } from "./components/EquipmentChecklistsPage";
 import { BlogPage } from "./components/BlogPage";
@@ -390,7 +391,7 @@ export default function App() {
   }, [announcementsApp, readAnnouncements, role]);
 
   function openItems(appId: string) {
-    recordAppUsage(appId);
+    if (appId !== "payments-preview") recordAppUsage(appId);
     window.location.hash = `items/${appId}`;
   }
 
@@ -695,7 +696,9 @@ export default function App() {
         onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
       />
       <main className="app-main" ref={mainRef} onScroll={() => updateScrollThumb(true)}>
-        {activeApp ? (
+        {import.meta.env.DEV && openAppId === "payments-preview" ? (
+          <PaymentsPreview onBack={closeItems} />
+        ) : activeApp ? (
           renderActiveApp(activeApp)
         ) : (
           <>
