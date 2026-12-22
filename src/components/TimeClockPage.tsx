@@ -60,8 +60,8 @@ const FALLBACK_TINT = { bg: "#EDF7F6", fg: "#479CA4" };
 export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: Props) {
   const toast = useToast();
   const records = app.clockRecords ?? [];
-  const punches = app.punches ?? [];
-  const requests = app.requests ?? [];
+  const punches = useMemo(() => app.punches ?? [], [app.punches]);
+  const requests = useMemo(() => app.requests ?? [], [app.requests]);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<ClockRecord | null>(null);
   const [adding, setAdding] = useState(false);
@@ -97,13 +97,38 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
     day: "numeric",
   });
   const pendingPunches = useMemo(() => punches.filter((p) => p.editRequest), [punches]);
+  const [showHistory, setShowHistory] = useState(false);
   const myRequests = useMemo(
-    () =>
-      requests
-        .filter((r) => r.employeeName === currentUserName)
-        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
-    [requests, currentUserName],
+    () => {
+      const own = requests.filter((r) => r.employeeName === currentUserName);
+      const edits = punches.filter((p) => p.name === currentUserName).flatMap((p) => {
+        const history = [...(p.editReviews ?? [])];
+        const entries = p.editRequest ? [...history, { ...p.editRequest, status: "pending" as const, reviewedBy: undefined }] : history;
+        return entries.map((edit) => ({
+          ...edit, id: p.id + ":" + edit.requestedAt, punchId: p.id,
+          type: p.type, date: p.date,
+          startTime: formatTimeOfDay(edit.start ?? p.start),
+          endTime: edit.end ? formatTimeOfDay(edit.end) : "In progress",
+          employeeName: p.name,
+        }));
+      });
+      return [...own, ...edits].sort((a, b) => Date.parse(b.requestedAt) - Date.parse(a.requestedAt));
+    },
+    [requests, punches, currentUserName],
   );
+  const myPendingRequests = myRequests.filter((r) => r.status === "pending");
+  const historyRequests = myRequests.filter((r) => r.status !== "pending");
+
+  function deletePending(request: typeof myRequests[number]) {
+    if (request.status !== "pending" || request.employeeName !== currentUserName) return;
+    if (!window.confirm("Delete this pending request?")) return;
+    if ("punchId" in request) {
+      onUpdate({ punches: punches.map((p) => p.id === request.punchId ? { ...p, editRequest: undefined } : p) });
+    } else {
+      onUpdate({ requests: requests.filter((r) => r.id !== request.id) });
+    }
+  }
+
   const pendingRequests = useMemo(
     () => requests.filter((r) => r.status === "pending").sort((a, b) => a.requestedAt.localeCompare(b.requestedAt)),
     [requests],
@@ -232,18 +257,16 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
     setEditingPunch(null);
   }
 
-  function handleApproveEdit(punch: Punch) {
-    if (!punch.editRequest) return;
-    const { start, end } = punch.editRequest;
-    const updatedPunches = punches.map((p) =>
-      p.id === punch.id ? { ...p, start: start ?? p.start, end, editRequest: undefined } : p,
-    );
-    onUpdate({ punches: updatedPunches });
-  }
-
-  function handleRejectEdit(punch: Punch) {
-    const updatedPunches = punches.map((p) => (p.id === punch.id ? { ...p, editRequest: undefined } : p));
-    onUpdate({ punches: updatedPunches });
+  function reviewEdit(punch: Punch, status: "approved" | "denied") {
+    const edit = punch.editRequest;
+    if (!isAdmin || !edit) return;
+    const review = { ...edit, status, reviewedBy: currentUserName };
+    onUpdate({ punches: punches.map((p) => p.id !== punch.id ? p : {
+      ...p,
+      ...(status === "approved" ? { start: edit.start ?? p.start, end: edit.end } : {}),
+      editRequest: undefined,
+      editReviews: [...(p.editReviews ?? []), review],
+    }) });
   }
 
   function handleAddRequest(record: TimeOffRequest) {
@@ -264,7 +287,8 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
   }
 
   function handleReviewRequest(request: TimeOffRequest, status: "approved" | "denied") {
-    onUpdate({ requests: requests.map((r) => (r.id === request.id ? { ...r, status } : r)) });
+    if (!isAdmin || request.status !== "pending") return;
+    onUpdate({ requests: requests.map((r) => (r.id === request.id ? { ...r, status, reviewedBy: currentUserName } : r)) });
   }
 
   function toggleOther(record: ClockRecord) {
@@ -289,6 +313,36 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
   function handleDelete(id: string) {
     onUpdate({ clockRecords: records.filter((r) => r.id !== id) });
     setConfirmDeleteId(null);
+  }
+
+  function renderRequestList(entries: typeof myRequests) {
+    return (
+      <div className="items-list request-list">
+        {entries.map((r) => (
+          <div className="items-row" key={r.id}>
+            <div className="items-row-text">
+              <span className="items-row-name">{REQUEST_TYPE_LABEL[r.type]}{"punchId" in r ? " edit" : ""} request</span>
+              <span className="items-row-desc">
+                {describeRequest(r)}
+                {r.note ? ` · "${r.note}"` : ""}
+              </span>
+              {r.reviewedBy && (
+                <span className="items-row-desc">{r.status === "approved" ? "Approved" : "Denied"} by {r.reviewedBy}</span>
+              )}
+            </div>
+            {r.status === "pending" && (
+              <button type="button" className="btn-secondary-sm" onClick={() => deletePending(r)}>Delete</button>
+            )}
+            <span
+              className="status-pill"
+              style={{ background: REQUEST_STATUS_COLOR[r.status].bg, color: REQUEST_STATUS_COLOR[r.status].fg }}
+            >
+              {r.status === "pending" ? "Pending" : r.status === "approved" ? "Approved" : "Denied"}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
   }
 
   return (
@@ -397,7 +451,12 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
         </div>
 
         <div className="items-section clock-requests-panel">
-          <h2 className="items-section-title">Requests</h2>
+          <div className="request-heading">
+            <h2 className="items-section-title">Requests</h2>
+            <button type="button" className="btn-secondary-sm" aria-haspopup="dialog" onClick={() => setShowHistory(true)}>
+              History
+            </button>
+          </div>
           <div className="request-quick-actions">
             <button type="button" className="request-quick-btn" onClick={() => openSelfRequest("shift")}>
               <span className="request-quick-icon request-quick-icon--shift">
@@ -419,27 +478,12 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
             </button>
           </div>
 
-          {myRequests.length > 0 && (
-            <div className="items-list request-list">
-              {myRequests.map((r) => (
-                <div className="items-row" key={r.id}>
-                  <div className="items-row-text">
-                    <span className="items-row-name">{REQUEST_TYPE_LABEL[r.type]} request</span>
-                    <span className="items-row-desc">
-                      {describeRequest(r)}
-                      {r.note ? ` · "${r.note}"` : ""}
-                    </span>
-                  </div>
-                  <span
-                    className="status-pill"
-                    style={{ background: REQUEST_STATUS_COLOR[r.status].bg, color: REQUEST_STATUS_COLOR[r.status].fg }}
-                  >
-                    {r.status === "pending" ? "Pending" : r.status === "approved" ? "Approved" : "Denied"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          {myPendingRequests.length > 0 && renderRequestList(myPendingRequests)}
+          <Modal open={showHistory} onClose={() => setShowHistory(false)} title="Request history">
+            {historyRequests.length ? renderRequestList(historyRequests) : (
+              <p className="items-row-desc">No approved or denied requests yet.</p>
+            )}
+          </Modal>
         </div>
       </div>
 
@@ -490,10 +534,10 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
                   {punch.editRequest?.note && <span className="items-row-desc">"{punch.editRequest.note}"</span>}
                 </div>
                 <div className="items-row-manage items-row-manage--active">
-                  <button type="button" className="btn-secondary-sm" onClick={() => handleRejectEdit(punch)}>
+                  <button type="button" className="btn-secondary-sm" onClick={() => reviewEdit(punch, "denied")}>
                     Reject
                   </button>
-                  <button type="button" className="btn-primary-sm" onClick={() => handleApproveEdit(punch)}>
+                  <button type="button" className="btn-primary-sm" onClick={() => reviewEdit(punch, "approved")}>
                     Approve
                   </button>
                 </div>

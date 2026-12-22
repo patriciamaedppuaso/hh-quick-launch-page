@@ -483,6 +483,7 @@ function rowToTimeOffRequest(row: Record<string, unknown>): TimeOffRequest {
     endTime: (row.end_time as string) ?? undefined,
     note: (row.note as string) ?? undefined,
     status: row.status as TimeOffRequest["status"],
+    reviewedBy: (row.reviewed_by as string | null) ?? undefined,
     requestedAt: row.requested_at as string,
   };
 }
@@ -516,6 +517,7 @@ function rowToPunch(row: Record<string, unknown>): Punch {
           requestedAt: editRequestedAt,
         }
       : undefined,
+    editReviews: row.edit_reviews as Punch["editReviews"],
   };
 }
 
@@ -752,6 +754,7 @@ async function syncAppCollections(app: AppTile, prevApp?: AppTile): Promise<void
           status: r.status,
           requested_at: r.requestedAt,
         }),
+        { onlyChanged: true },
       ),
     );
   }
@@ -1244,6 +1247,7 @@ function punchToRow(appId: string, p: Punch) {
     edit_request_end: p.editRequest?.end ?? null,
     edit_request_note: p.editRequest?.note ?? null,
     edit_request_requested_at: p.editRequest?.requestedAt ?? null,
+    edit_reviews: p.editReviews ?? [],
   };
 }
 

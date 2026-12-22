@@ -365,6 +365,7 @@ export interface TimeOffRequest {
   endTime?: string;
   note?: string;
   status: RequestStatus;
+  reviewedBy?: string;
   requestedAt: string;
 }
 
@@ -387,6 +388,7 @@ export interface Punch {
   /** Undefined = currently running. */
   end?: string;
   editRequest?: PunchEditRequest;
+  editReviews?: (PunchEditRequest & { status: "approved" | "denied"; reviewedBy: string })[];
 }
 
 interface AppBase {

@@ -1362,9 +1362,14 @@ body {
   flex-direction: column;
 }
 .clock-today-panel .items-section-title,
-.clock-requests-panel .items-section-title {
+.request-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 14px;
 }
+.request-heading .items-section-title { margin: 0; }
 .clock-stale-banner {
   display: flex;
   align-items: center;
@@ -1759,6 +1764,9 @@ body {
   font-weight: 700;
   color: var(--text-secondary);
 }
+
+.request-list .items-row { flex-wrap: wrap; }
+.request-list .items-row-text { flex: 1 1 160px; }
 
 .timesheet-day-empty {
   font-size: 12.5px;
