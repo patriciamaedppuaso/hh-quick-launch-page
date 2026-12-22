@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import type { Punch } from "../types";
+import type { Punch, TimeOffRequest } from "../types";
 import { Icon } from "../icons";
 import {
   addDays,
@@ -20,6 +20,7 @@ interface Props {
   title: string;
   personName: string;
   punches: Punch[];
+  requests: TimeOffRequest[];
   onRequestEdit: (punch: Punch) => void;
   onRequestForDay: (iso: string) => void;
 }
@@ -31,7 +32,7 @@ function csvCell(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
-export function TimesheetSection({ title, personName, punches, onRequestEdit, onRequestForDay }: Props) {
+export function TimesheetSection({ title, personName, punches, requests, onRequestEdit, onRequestForDay }: Props) {
   const toast = useToast();
   const fileSlug = personName.trim().toLowerCase().replace(/\s+/g, "-") || "employee";
   const [weekStart, setWeekStart] = useState(() => startOfWeek(toZonedDate(new Date())));
@@ -40,15 +41,29 @@ export function TimesheetSection({ title, personName, punches, onRequestEdit, on
   useClickOutside(exportMenuRef, () => setExportOpen(false));
 
   const days = useMemo(() => {
+    const approved = requests.filter((r) =>
+      r.employeeName === personName && r.status === "approved"
+    );
     return Array.from({ length: 7 }, (_, i) => {
       const date = addDays(weekStart, i);
       const iso = toIsoDate(date);
       const dayPunches = punches.filter((p) => p.date === iso).sort((a, b) => a.start.localeCompare(b.start));
       const worked = workedMsFromPunches(dayPunches);
       const breaks = breakMsFromPunches(dayPunches);
-      return { date, iso, punches: dayPunches, worked, breaks };
+      const labels = approved
+        .filter((r) => r.date <= iso && iso <= (r.endDate || r.date))
+        .map((r) => {
+          const times = [r.startTime, r.endTime].filter(Boolean).join(" - ");
+          return "Approved " + r.type + (times ? " " + times : "") + (r.reviewedBy ? " by " + r.reviewedBy : "");
+        });
+      for (const punch of dayPunches) {
+        for (const edit of punch.editReviews ?? []) {
+          if (edit.status === "approved") labels.push("Approved " + punch.type + " edit by " + edit.reviewedBy);
+        }
+      }
+      return { date, iso, punches: dayPunches, worked, breaks, labels };
     });
-  }, [weekStart, punches]);
+  }, [weekStart, punches, requests, personName]);
 
   const weeklyWorked = days.reduce((sum, d) => sum + d.worked, 0);
   const weeklyBreaks = days.reduce((sum, d) => sum + d.breaks, 0);
@@ -61,7 +76,10 @@ export function TimesheetSection({ title, personName, punches, onRequestEdit, on
     const rows: string[][] = [];
     for (const day of days) {
       const dateLabel = day.date.toLocaleDateString();
-      if (day.punches.length === 0) {
+      for (const label of day.labels) {
+        rows.push([dateLabel, label, "--", "--", "--"]);
+      }
+      if (!day.labels.length && day.punches.length === 0) {
         rows.push([dateLabel, "--", "--", "--", "--"]);
         continue;
       }
@@ -133,8 +151,7 @@ export function TimesheetSection({ title, personName, punches, onRequestEdit, on
     doc.setFontSize(13);
     doc.text(rangeLabel, pageWidth / 2, 18, { align: "center" });
 
-    // stat badges -- only what this app actually tracks (no fabricated
-    // paid-break/absence categories the data model has no concept of)
+    // Absences have no assigned hours.
     const stats: { label: string; value: string; fill: Rgb; text: Rgb }[] = [
       { label: "Work Hours", value: formatHoursMinutes(weeklyWorked), fill: [85, 169, 130], text: [255, 255, 255] },
       { label: "Regular", value: formatHoursMinutes(regular), fill: [223, 238, 238], text: [50, 126, 136] },
@@ -169,7 +186,10 @@ export function TimesheetSection({ title, personName, punches, onRequestEdit, on
     const body: Cell[][] = [];
     for (const day of days) {
       const dayLabel = `${DAY_LABELS[day.date.getDay()]} ${day.date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-      if (day.punches.length === 0) {
+      for (const label of day.labels) {
+        body.push([dayLabel, label, "--", "--", "--", "--"]);
+      }
+      if (!day.labels.length && day.punches.length === 0) {
         body.push([dayLabel, "--", "--", "--", "--", "--"]);
         continue;
       }
@@ -314,9 +334,10 @@ export function TimesheetSection({ title, personName, punches, onRequestEdit, on
               </span>
               <span className="timesheet-day-total">{day.worked > 0 ? formatHoursMinutes(day.worked) : "--"}</span>
             </div>
+            {day.labels.map((label, index) => <p key={index} className="timesheet-approval">{label}</p>)}
             {day.punches.length === 0 ? (
               <div className="timesheet-day-empty-row">
-                <p className="timesheet-day-empty">No activity</p>
+                {!day.labels.length && <p className="timesheet-day-empty">No activity</p>}
                 <button
                   type="button"
                   className="icon-btn-sm"

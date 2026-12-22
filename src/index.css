@@ -1768,6 +1768,13 @@ body {
 .request-list .items-row { flex-wrap: wrap; }
 .request-list .items-row-text { flex: 1 1 160px; }
 
+.timesheet-approval {
+  margin: 6px 0 0;
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .timesheet-day-empty {
   font-size: 12.5px;
   color: var(--text-secondary);

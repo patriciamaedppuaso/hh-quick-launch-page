@@ -510,6 +510,7 @@ export function TimeClockPage({ app, role, currentUserName, onBack, onUpdate }: 
         title={viewingName === currentUserName ? "My timesheet" : `${viewingName}'s timesheet`}
         personName={viewingName}
         punches={viewedPunches}
+        requests={requests}
         onRequestEdit={setEditingPunch}
         onRequestForDay={openDayRequest}
       />
