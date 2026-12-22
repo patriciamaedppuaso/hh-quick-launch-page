@@ -23,6 +23,10 @@ export function RequestForm({ type, employeeName, initialDate, onSave, onCancel 
       setError("Date is required.");
       return;
     }
+    if (type === "absence" && endDate && endDate < date) {
+      setError("End date must be on or after the start date.");
+      return;
+    }
     if (type !== "absence" && startTime && endTime && endTime <= startTime) {
       setError("End time must be after start time.");
       return;
