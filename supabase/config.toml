@@ -1,2 +1,14 @@
 [functions.manage-user]
 verify_jwt = false
+
+[functions.square-sandbox-link]
+verify_jwt = false
+
+[functions.square-sandbox-webhook]
+verify_jwt = false
+
+[functions.square-production-link]
+verify_jwt = false
+
+[functions.square-production-webhook]
+verify_jwt = false
