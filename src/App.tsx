@@ -696,7 +696,7 @@ export default function App() {
         onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
       />
       <main className="app-main" ref={mainRef} onScroll={() => updateScrollThumb(true)}>
-        {import.meta.env.DEV && openAppId === "payments-preview" ? (
+        {role === "admin" && openAppId === "payments-preview" ? (
           <PaymentsPreview onBack={closeItems} />
         ) : activeApp ? (
           renderActiveApp(activeApp)

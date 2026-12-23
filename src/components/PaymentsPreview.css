@@ -1,3 +1,4 @@
+.payments-preview .items-add-btn:disabled { opacity: .55; cursor: not-allowed; }
 .payments-preview .rp-total,
 .payments-preview .items-row {
   color: inherit;
@@ -28,13 +29,85 @@
   min-width: 74px;
 }
 .pay-status[data-paid=true] { background: #daf4e9; color: #126143; }
+.pay-form label > input { display: block; margin-top: 8px; }
 .pay-form input[name=amount] { font-size: 22px; font-weight: 600; }
-.pay-details { overflow-wrap: anywhere; line-height: 1.5; }
-.pay-details h2 { font-size: 30px; margin: 8px 0; }
-.pay-details details { background: var(--surface-soft); padding: 14px; border-radius: 10px; }
-.pay-details summary { cursor: pointer; font-weight: 600; }
-.pay-details button { width: 100%; }
-.pay-details button:disabled { opacity: .65; cursor: not-allowed; }
+.pay-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pay-summary, .pay-link, .pay-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pay-summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: color-mix(in srgb, var(--teal) 10%, var(--card-bg));
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.pay-summary > div, .pay-fields dt, .pay-checkout p {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.pay-summary h2 { margin: 3px 0 0; color: var(--text); font-size: 30px; line-height: 1.2; }
+.pay-summary small { font-size: 13px; color: var(--text-secondary); }
+.pay-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px 18px;
+  margin: 0;
+}
+.pay-fields dd { margin: 0; font-weight: 600; text-align: right; }
+.pay-checkout { border-top: 1px solid var(--border); padding-top: 16px; }
+.pay-checkout h3 { margin: 0 0 8px; font-size: 14px; }
+.pay-checkout p { margin: 8px 0 0; }
+.pay-link {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 4px;
+}
+.pay-link input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  padding: 8px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.pay-link button, .pay-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.pay-link button {
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font: inherit;
+  padding: 7px 10px;
+}
+.pay-link button:hover { border-color: var(--teal); }
+.pay-details svg { width: 16px; height: 16px; }
+.pay-actions > * { min-height: 42px; }
+.pay-actions a { flex: 2; background: #287580; }
+@media (max-width: 390px) {
+  .pay-fields { grid-template-columns: 1fr; gap: 2px; }
+  .pay-fields dd { text-align: left; margin-bottom: 6px; }
+  .pay-actions { flex-direction: column-reverse; align-items: stretch; }
+}
 @media (max-width: 600px) {
   .payments-preview .rp-total { min-width: 0; flex: 1; padding: 10px; }
   .payments-preview .rp-total-value { font-size: 15px; overflow-wrap: anywhere; }
