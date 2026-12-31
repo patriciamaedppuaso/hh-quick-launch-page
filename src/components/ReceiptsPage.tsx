@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { AppTile, ReceiptRecord, Role } from "../types";
 import { Icon } from "../icons";
 import { canManageApp, formatCurrency, initialOf, isImageFile, isPdfFile, openTarget, withUsedFolders } from "../utils";
@@ -9,6 +9,26 @@ import { ManageStatusesForm } from "./ManageStatusesForm";
 import { FilePreviewModal } from "./FilePreviewModal";
 import { AddMenuButton } from "./AddMenuButton";
 import { DetailModal } from "./DetailModal";
+
+function printReceiptImage(url: string, title: string) {
+  const page = window.open("", "_blank");
+  if (!page) {
+    window.alert("Allow pop-ups for this site to print the receipt.");
+    return;
+  }
+  page.opener = null;
+  page.document.title = title;
+  page.document.body.style.margin = "0";
+  const image = page.document.createElement("img");
+  image.style.cssText = "display:block;width:100%;height:99vh;object-fit:contain";
+  page.onafterprint = () => page.close();
+  image.onload = () => page.print();
+  image.onerror = () => {
+    page.document.body.textContent = "Unable to load the receipt image for printing.";
+  };
+  page.document.body.append(image);
+  image.src = url;
+}
 
 interface Props {
   app: AppTile;
@@ -31,6 +51,24 @@ export function ReceiptsPage({ app, role, onBack, onUpdate, onUpdateStatusOption
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [editing, setEditing] = useState<ReceiptRecord | null>(null);
   const [viewing, setViewing] = useState<ReceiptRecord | null>(null);
+  const pdfFrame = useRef<HTMLIFrameElement>(null);
+  const receiptUrl = viewing?.isFile ? viewing.url : undefined;
+  const imageReceipt = !!receiptUrl && isImageFile(viewing?.fileName, receiptUrl);
+  const pdfReceipt = !!receiptUrl && isPdfFile(viewing?.fileName, receiptUrl);
+
+  function printReceipt() {
+    if (!receiptUrl || !viewing) return;
+    if (imageReceipt) {
+      printReceiptImage(receiptUrl, viewing.fileName || viewing.name);
+      return;
+    }
+    try {
+      pdfFrame.current?.contentWindow?.print();
+    } catch {
+      // Cross-origin PDF viewers block direct access to print().
+      window.open(receiptUrl, "_blank", "noopener,noreferrer");
+    }
+  }
   const [adding, setAdding] = useState(false);
   const [addKind, setAddKind] = useState<"receipt" | "folder">("receipt");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -297,6 +335,7 @@ export function ReceiptsPage({ app, role, onBack, onUpdate, onUpdateStatusOption
         open={!!viewing}
         onClose={() => setViewing(null)}
         title={viewing?.name ?? "Receipt"}
+        onPrint={imageReceipt || pdfReceipt ? printReceipt : undefined}
         fields={[
           { label: "Folder", value: viewing?.folder },
           { label: "Amount", value: viewing?.amount != null ? formatCurrency(viewing.amount) : undefined },
@@ -306,12 +345,13 @@ export function ReceiptsPage({ app, role, onBack, onUpdate, onUpdateStatusOption
           {
             label: "Receipt",
             value:
-              viewing?.isFile && viewing.url ? (
-                isImageFile(viewing.fileName, viewing.url) ? (
-                  <img src={viewing.url} alt={viewing.fileName || "Receipt"} className="detail-file-preview" />
-                ) : isPdfFile(viewing.fileName, viewing.url) ? (
+              viewing && receiptUrl ? (
+                imageReceipt ? (
+                  <img src={receiptUrl} alt={viewing.fileName || "Receipt"} className="detail-file-preview" />
+                ) : pdfReceipt ? (
                   <iframe
-                    src={viewing.url}
+                    ref={pdfFrame}
+                    src={receiptUrl}
                     title={viewing.fileName || "Receipt"}
                     className="detail-file-preview detail-file-preview--pdf"
                   />

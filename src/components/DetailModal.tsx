@@ -12,9 +12,10 @@ interface Props {
   title: string;
   fields: DetailField[];
   onEdit?: () => void;
+  onPrint?: () => void;
 }
 
-export function DetailModal({ open, onClose, title, fields, onEdit }: Props) {
+export function DetailModal({ open, onClose, title, fields, onEdit, onPrint }: Props) {
   const visible = fields.filter((f) => f.value !== undefined && f.value !== null && f.value !== "");
 
   return (
@@ -35,6 +36,11 @@ export function DetailModal({ open, onClose, title, fields, onEdit }: Props) {
         <button type="button" className="btn-secondary" onClick={onClose}>
           Close
         </button>
+        {onPrint && (
+          <button type="button" className="btn-secondary" onClick={onPrint}>
+            Print
+          </button>
+        )}
         {onEdit && (
           <button type="button" className="btn-primary" onClick={onEdit}>
             Edit
